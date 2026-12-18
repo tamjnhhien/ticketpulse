@@ -21,7 +21,7 @@ app-up: ## Build and start application services on top of the infrastructure
 	$(COMPOSE) --profile app up -d --build
 
 app-down: ## Stop application services only
-	$(COMPOSE) --profile app stop order-service
+	$(COMPOSE) --profile app stop order-service ticket-worker
 
-app-logs: ## Follow order-service logs
-	$(COMPOSE) --profile app logs -f --tail=200 order-service
+app-logs: ## Follow application service logs
+	$(COMPOSE) --profile app logs -f --tail=200 order-service ticket-worker

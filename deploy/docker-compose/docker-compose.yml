@@ -41,6 +41,9 @@ services:
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
     container_name: ticketpulse-rabbitmq
+    # Node name (and its data dir in the volume) derives from the hostname; pin it so
+    # durable queues and persistent messages survive container recreation.
+    hostname: rabbitmq
     # Run as the image's rabbitmq user so .erlang.cookie is created with the right owner.
     user: rabbitmq
     environment:
@@ -54,10 +57,11 @@ services:
       - ./rabbitmq/10-ticketpulse.conf:/etc/rabbitmq/conf.d/10-ticketpulse.conf:ro
     healthcheck:
       # `ping` passes as soon as the Erlang node is up, long before the broker accepts
-      # connections; require the rabbit app and its listeners instead.
-      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_port_connectivity"]
-      interval: 10s
-      timeout: 15s
+      # connections. Listeners open only once the broker has booted, so checking them covers
+      # check_running too; one CLI call keeps the probe cheap (each call boots an Erlang VM).
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 15s
+      timeout: 30s
       retries: 12
       start_period: 60s
     mem_limit: 512m
@@ -133,11 +137,52 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USER: ${RABBITMQ_USER}
       RABBITMQ_PASS: ${RABBITMQ_PASS}
-      NO_PROXY: postgres,redis,rabbitmq,minio,localhost,127.0.0.1
-      no_proxy: postgres,redis,rabbitmq,minio,localhost,127.0.0.1
+      NO_PROXY: postgres,redis,rabbitmq,minio,order-service,localhost,127.0.0.1
+      no_proxy: postgres,redis,rabbitmq,minio,order-service,localhost,127.0.0.1
     ports:
       - "${ORDER_SERVICE_PORT:-8080}:8080"
     mem_limit: 512m
+    networks: [ticketpulse-net]
+
+  ticket-worker:
+    profiles: [app]
+    build:
+      context: ../../services/ticket-worker
+      secrets: [extra_ca]
+    image: ticketpulse/ticket-worker:local
+    container_name: ticketpulse-ticket-worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASS: ${RABBITMQ_PASS}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET}
+      PREFETCH: "5"
+      # Soft heap target below mem_limit so the GC works harder before the OOM killer steps in.
+      GOMEMLIMIT: 100MiB
+      NO_PROXY: postgres,redis,rabbitmq,minio,order-service,localhost,127.0.0.1
+      no_proxy: postgres,redis,rabbitmq,minio,order-service,localhost,127.0.0.1
+    ports:
+      - "${TICKET_WORKER_PORT:-8082}:8082"
+    mem_limit: 128m
+    # Exits non-zero if RabbitMQ drops the connection; let Docker reconnect it.
+    restart: unless-stopped
     networks: [ticketpulse-net]
 
 networks:
