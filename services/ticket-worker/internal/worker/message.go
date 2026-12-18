@@ -53,9 +53,11 @@ func ParseOrderPaid(body []byte) (OrderPaid, error) {
 }
 
 // TicketCode is deterministic so redelivered messages map onto the same rows and objects:
-// TKP-<first 8 hex chars of orderId, upper-case>-<NN>.
+// TKP-<first 16 hex digits of orderId, upper-case>-<NN>. With 64 bits the chance of any
+// prefix collision is ~3e-8 at 1M orders (8 digits reached 50% around 77k orders).
 func TicketCode(orderID string, n int) string {
-	return fmt.Sprintf("TKP-%s-%02d", strings.ToUpper(orderID[:8]), n)
+	hex := strings.ReplaceAll(orderID, "-", "")
+	return fmt.Sprintf("TKP-%s-%02d", strings.ToUpper(hex[:16]), n)
 }
 
 func ObjectKey(orderID, ticketCode string) string {

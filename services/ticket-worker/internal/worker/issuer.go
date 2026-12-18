@@ -103,7 +103,7 @@ func (i *Issuer) insertTickets(ctx context.Context, orderID string, tickets []is
 			inserted++
 			continue
 		}
-		// The code exists: fine on redelivery, but a different owner means an 8-hex prefix collision.
+		// The code exists: fine on redelivery, but a different owner means an orderId prefix collision.
 		var owner string
 		if err := tx.QueryRow(ctx, `SELECT order_id::text FROM tickets WHERE ticket_code = $1`, t.code).Scan(&owner); err != nil {
 			return 0, fmt.Errorf("check ticket %s owner: %w", t.code, err)

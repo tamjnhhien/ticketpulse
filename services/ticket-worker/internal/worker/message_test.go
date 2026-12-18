@@ -42,10 +42,10 @@ func TestParseOrderPaidRejectsPoisonPills(t *testing.T) {
 
 func TestTicketCodeAndObjectKey(t *testing.T) {
 	id := "f7f6eef6-15f3-498a-8887-66c611fa5642"
-	if got := TicketCode(id, 2); got != "TKP-F7F6EEF6-02" {
+	if got := TicketCode(id, 2); got != "TKP-F7F6EEF615F3498A-02" {
 		t.Errorf("TicketCode = %s", got)
 	}
-	if got := ObjectKey(id, "TKP-F7F6EEF6-02"); got != "orders/"+id+"/TKP-F7F6EEF6-02.pdf" {
+	if got := ObjectKey(id, "TKP-F7F6EEF615F3498A-02"); got != "orders/"+id+"/TKP-F7F6EEF615F3498A-02.pdf" {
 		t.Errorf("ObjectKey = %s", got)
 	}
 }
