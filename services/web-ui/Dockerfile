@@ -14,12 +14,16 @@ COPY . .
 RUN npm run build
 
 FROM nginx:1.30-alpine
-# One worker per CPU is overkill for static files + proxying within a 64m limit.
-RUN sed -i 's/^worker_processes.*/worker_processes 2;/' /etc/nginx/nginx.conf
+# Run as the image's nginx user: drop the root-only `user` directive, move the pid file to /tmp
+# and hand it the temp/cache dir. Two workers are plenty for static files + proxying in 64m.
+RUN sed -i -e '/^user /d' -e 's/^worker_processes.*/worker_processes 2;/' \
+      -e 's|^pid .*|pid /tmp/nginx.pid;|' /etc/nginx/nginx.conf \
+ && chown -R nginx:nginx /var/cache/nginx
 COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
+USER nginx
 
-EXPOSE 80
+EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
-  CMD wget -Y off -qO- http://127.0.0.1/healthz >/dev/null || exit 1
+  CMD wget -Y off -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1

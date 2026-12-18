@@ -1,0 +1,7 @@
+# Accepted risks. Every entry needs a reason and an expiry (exp:), after which the scan fails again.
+
+# order-service: Spring Framework 6.2.x (Boot 3.5) has no OSS fix; fixed only in 7.0.9 (Boot 4).
+# Not reachable here: the service is a JSON REST API and uses neither XsltView (CVE-2026-47884)
+# nor SSE with view fragments (CVE-2026-47890). Resolve by migrating to Spring Boot 4.
+CVE-2026-47884 exp:2027-03-31
+CVE-2026-47890 exp:2027-03-31

@@ -201,7 +201,8 @@ services:
       NO_PROXY: postgres,redis,rabbitmq,minio,order-service,ticket-worker,localhost,127.0.0.1
       no_proxy: postgres,redis,rabbitmq,minio,order-service,ticket-worker,localhost,127.0.0.1
     ports:
-      - "${WEB_UI_PORT:-3000}:80"
+      # Nginx runs as non-root and listens on 8080 inside the container.
+      - "${WEB_UI_PORT:-3000}:8080"
     mem_limit: 64m
     networks: [ticketpulse-net]
 
