@@ -108,6 +108,38 @@ services:
     restart: "no"
     networks: [ticketpulse-net]
 
+  # Application services run only with the "app" profile: make app-up
+  order-service:
+    profiles: [app]
+    build:
+      context: ../../services/order-service
+      secrets: [extra_ca]
+    image: ticketpulse/order-service:local
+    container_name: ticketpulse-order-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASS: ${RABBITMQ_PASS}
+      NO_PROXY: postgres,redis,rabbitmq,minio,localhost,127.0.0.1
+      no_proxy: postgres,redis,rabbitmq,minio,localhost,127.0.0.1
+    ports:
+      - "${ORDER_SERVICE_PORT:-8080}:8080"
+    mem_limit: 512m
+    networks: [ticketpulse-net]
+
 networks:
   ticketpulse-net:
     name: ticketpulse-net
@@ -117,3 +149,8 @@ volumes:
   redis-data:
   rabbitmq-data:
   minio-data:
+
+secrets:
+  # Optional root CA of a TLS-inspecting proxy, needed only to build behind one (see .env.example).
+  extra_ca:
+    file: ${EXTRA_CA_CERT:-/dev/null}
