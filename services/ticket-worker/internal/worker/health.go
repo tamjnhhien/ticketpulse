@@ -13,10 +13,11 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
-// NewHTTPHandler serves /healthz (dependency checks) and /metrics (Prometheus).
+// NewHTTPHandler serves /healthz (dependency checks), /metrics (Prometheus) and ticket PDF downloads.
 func NewHTTPHandler(db *pgxpool.Pool, conn *amqp.Connection, minioClient *minio.Client, bucket string) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", promhttp.Handler())
+	mux.Handle("GET /api/v1/tickets/{ticketCode}/pdf", ticketPDFHandler(db, minioClient, bucket))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		defer cancel()

@@ -185,6 +185,26 @@ services:
     restart: unless-stopped
     networks: [ticketpulse-net]
 
+  web-ui:
+    profiles: [app]
+    build:
+      context: ../../services/web-ui
+      secrets: [extra_ca]
+    image: ticketpulse/web-ui:local
+    container_name: ticketpulse-web-ui
+    depends_on:
+      order-service:
+        condition: service_started
+      ticket-worker:
+        condition: service_started
+    environment:
+      NO_PROXY: postgres,redis,rabbitmq,minio,order-service,ticket-worker,localhost,127.0.0.1
+      no_proxy: postgres,redis,rabbitmq,minio,order-service,ticket-worker,localhost,127.0.0.1
+    ports:
+      - "${WEB_UI_PORT:-3000}:80"
+    mem_limit: 64m
+    networks: [ticketpulse-net]
+
 networks:
   ticketpulse-net:
     name: ticketpulse-net
